@@ -1,0 +1,7 @@
+﻿services:
+  vorderingenportaal:
+    image: vorderingenportaal
+    build:
+      context: .
+      dockerfile: VorderingenPortaal/Dockerfile
+

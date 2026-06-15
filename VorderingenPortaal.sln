@@ -1,0 +1,21 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "VorderingenPortaal", "VorderingenPortaal\VorderingenPortaal.csproj", "{BC2ACF1A-9176-436A-B271-D46A004E84C3}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Solution Items", "Solution Items", "{398549D6-0C21-46F4-863B-BA219AE32AB5}"
+	ProjectSection(SolutionItems) = preProject
+		compose.yaml = compose.yaml
+	EndProjectSection
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{BC2ACF1A-9176-436A-B271-D46A004E84C3}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{BC2ACF1A-9176-436A-B271-D46A004E84C3}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{BC2ACF1A-9176-436A-B271-D46A004E84C3}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{BC2ACF1A-9176-436A-B271-D46A004E84C3}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal

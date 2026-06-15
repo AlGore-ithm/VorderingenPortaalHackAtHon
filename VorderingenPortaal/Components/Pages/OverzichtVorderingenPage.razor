@@ -1,0 +1,234 @@
+@page "/"
+@using SqlKata.Execution
+@using VorderingenPortaal.Entities
+@using VorderingenPortaal.ViewModels
+@inject NavigationManager NavigationManager
+
+<PageTitle>Overzicht Vorderingen</PageTitle>
+<h1>Overzicht Vorderingen</h1>
+
+
+<Grid TItem="OverzichtVorderingenTotaal"
+      @ref="_grid"
+      Class="table table-hover table-bordered table-striped"
+      DataProvider="LoadData"
+      AllowPaging="true"
+      PageSize="10"
+      AllowSorting="true"
+      AllowFiltering="true"
+      Responsive="true">
+
+    <GridColumn TItem="OverzichtVorderingenTotaal" HeaderText="VorderingId" PropertyName="VorderingId" Filterable="false">
+        @context.VorderingId  
+    </GridColumn>
+    
+    <GridColumn TItem="OverzichtVorderingenTotaal" HeaderText="BetaalTermijn" PropertyName="BetaalTermijn" Filterable="false">
+        @context.BetaalTermijn
+    </GridColumn>
+    
+    <GridColumn TItem="OverzichtVorderingenTotaal"
+                HeaderText="Organisatie"
+                PropertyName="OrganisatieNaam"
+                SortString="OrganisatieNaam"
+                SortKeySelector="x => x.OrganisatieNaam"
+                >
+        @context.OrganisatieNaam
+    </GridColumn>
+    
+    <GridColumn TItem="OverzichtVorderingenTotaal"
+                HeaderText="VorderingTypeNaam"
+                PropertyName="VorderingTypeNaam"
+                SortString="VorderingTypeNaam"
+                SortKeySelector="x => x.VorderingTypeNaam">
+        @context.VorderingTypeNaam
+    </GridColumn>
+
+    <GridColumn TItem="OverzichtVorderingenTotaal"
+                HeaderText="Bedrag vordering"
+                PropertyName="BedragVordering"
+                SortString="BedragVordering"
+                SortKeySelector="x => x.BedragVordering">
+        @context.BedragVordering.ToString("C")
+    </GridColumn>
+
+    <GridColumn TItem="OverzichtVorderingenTotaal"
+                HeaderText="Totaal betaald"
+                PropertyName="TotaalBetaald"
+                SortString="TotaalBetaald"
+                SortKeySelector="x => x.TotaalBetaald">
+        @context.TotaalBetaald.ToString("C")
+    </GridColumn>
+
+    <GridColumn TItem="OverzichtVorderingenTotaal"
+                HeaderText="Status"
+                PropertyName="Status"
+                SortString="Status"
+                SortKeySelector="x => x.Status">
+        <Badge Color="@GetStatusColor(context.Status)">@context.Status</Badge>
+    </GridColumn>
+
+    <GridColumn TItem="OverzichtVorderingenTotaal" HeaderText="Betalen" Filterable="false">
+        @if (context.BedragVordering > context.TotaalBetaald && context.Status != VorderingStatus.IncassoProcedure)
+        {
+            <Button Color="ButtonColor.Primary" @onclick="@(()=>NavigateToBetalen(context.VorderingId))">Betaal Vordering</Button>
+        }
+    </GridColumn>
+</Grid>
+
+@code {
+    // Lars Meijer
+    private const int BurgerId = 3;
+    
+    private int? _expandedId;
+
+    private Grid<OverzichtVorderingenTotaal> _grid;
+    // private Modal _betaalModal = default!;
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+    }
+
+    private static readonly string[] AllowedSortColumns =
+        ["OrganisatieNaam", "VorderingTypeNaam", "BedragVordering", "TotaalBetaald", "Status"];
+
+    private static readonly HashSet<string> AllowedFilterColumns =
+    [
+        "OrganisatieNaam",
+        "VorderingTypeNaam",
+        "Status",
+        "BedragVordering",
+        "TotaalBetaald"
+    ];
+
+    private void ToggleDetail(int vorderingId)
+    {
+        _expandedId = _expandedId == vorderingId ? null : vorderingId;
+    }
+
+    private static BadgeColor GetStatusColor(VorderingStatus status) => status switch
+    {
+        VorderingStatus.Betaald            => BadgeColor.Success,
+        VorderingStatus.Open               => BadgeColor.Primary,
+        VorderingStatus.Termijn1Verstreken => BadgeColor.Warning,
+        VorderingStatus.Termijn2Verstreken => BadgeColor.Danger,
+        VorderingStatus.IncassoProcedure   => BadgeColor.Dark,
+        _                    => BadgeColor.Secondary
+    };
+
+    private async Task<GridDataProviderResult<OverzichtVorderingenTotaal>> LoadData(
+        GridDataProviderRequest<OverzichtVorderingenTotaal> request)
+    {
+        // dit moet eigenlijk in een repository
+        var db = DbHelper.CreateQueryFactory();
+        
+        var query = db
+            .Query("OverzichtVorderingenTotaal");
+            // .Select("VorderingId", "BurgerId", "BurgerNaam", "Bsn",
+            //         "OrganisatieNaam", "BedragVordering", "Status",
+            //         "TotaalBetaald", "VerhogingPercentage1",
+            //         "VerhogingPercentage2", "BetaalTermijn");
+
+        
+        query.Where("BurgerId", BurgerId);
+        
+            
+        if (request.Sorting.Any())
+        {
+            var sort = request.Sorting.First();
+            var sortColumn = AllowedSortColumns.Contains(sort.SortString) ? sort.SortString : "OrganisatieNaam";
+
+            query = sort.SortDirection switch
+            {
+                SortDirection.Ascending => query.OrderBy(sortColumn),
+                SortDirection.Descending => query.OrderByDesc(sortColumn),
+                _ => query
+            };
+        }
+        else
+        {
+            query = query.OrderBy("OrganisatieNaam");
+        }
+
+        if (request.Filters is not null && request.Filters.Any())
+        {
+            var numericColumns = new HashSet<string> { "BedragVordering", "TotaalBetaald" };
+
+            foreach (var filter in request.Filters)
+            {
+                var filterColumn   = filter.PropertyName;
+                var filterOperator = filter.Operator;
+                var filterValue    = filter.Value;
+
+                if (string.IsNullOrWhiteSpace(filterColumn) || !AllowedFilterColumns.Contains(filterColumn))
+                {
+                    continue;
+                }
+
+                var isNumeric = numericColumns.Contains(filterColumn);
+
+                query = filterOperator switch
+                {
+                    // --- equality ---
+                    FilterOperator.Equals
+                        => query.Where(filterColumn, ParseIfNumeric(filterValue, isNumeric)),
+                    FilterOperator.NotEquals
+                        => query.WhereNot(filterColumn, ParseIfNumeric(filterValue, isNumeric)),
+
+                    // --- numeric comparisons ---
+                    FilterOperator.LessThan
+                        => query.Where(filterColumn, "<",  ParseIfNumeric(filterValue, isNumeric)),
+                    FilterOperator.LessThanOrEquals
+                        => query.Where(filterColumn, "<=", ParseIfNumeric(filterValue, isNumeric)),
+                    FilterOperator.GreaterThan
+                        => query.Where(filterColumn, ">",  ParseIfNumeric(filterValue, isNumeric)),
+                    FilterOperator.GreaterThanOrEquals
+                        => query.Where(filterColumn, ">=", ParseIfNumeric(filterValue, isNumeric)),
+
+                    // --- text search ---
+                    FilterOperator.Contains
+                        => query.Where(filterColumn, "like", $"%{filterValue}%"),
+                    FilterOperator.StartsWith
+                        => query.Where(filterColumn, "like", $"{filterValue}%"),
+                    FilterOperator.EndsWith
+                        => query.Where(filterColumn, "like", $"%{filterValue}"),
+
+                    // --- null / empty checks (no value needed) ---
+                    FilterOperator.IsNull    => query.WhereNull(filterColumn),
+                    FilterOperator.IsNotNull => query.WhereNotNull(filterColumn),
+                    FilterOperator.IsEmpty   => query.Where(filterColumn, ""),
+                    FilterOperator.IsNotEmpty => query.WhereNot(filterColumn, ""),
+
+                    // unknown operator — skip
+                    _ => query
+                };
+            }
+        }
+
+        // Count on a separate query - calling .Count<int>() on `query` mutates it
+        // into a SELECT COUNT(*) aggregate, causing the subsequent .Get() to return 0 rows.
+        var total = db.FromQuery(query).Count<int>();
+
+        var pagedResult = query.Paginate<OverzichtVorderingenTotaal>(request.PageNumber, request.PageSize);
+
+        var data = query.Get<OverzichtVorderingenTotaal>().ToList();
+
+        return await Task.FromResult(new GridDataProviderResult<OverzichtVorderingenTotaal>
+        {
+            Data = pagedResult.List,
+            TotalCount = (int?)pagedResult.Count
+        });
+        
+        static object ParseIfNumeric(string? value, bool isNumeric) =>
+            isNumeric && decimal.TryParse(value, System.Globalization.NumberStyles.Any,
+                System.Globalization.CultureInfo.InvariantCulture, out var d)
+                ? d
+                : (object)(value ?? "");
+    }
+
+    private void NavigateToBetalen(int vorderingId)
+    {
+        NavigationManager.NavigateTo($"Betalen/{vorderingId}");
+    }
+
+}
